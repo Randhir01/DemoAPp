@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Settings — Voyager</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<header class="top">
+  <div class="container topbar">
+    <div class="logo"><a href="index.html" style="color:inherit"><span class="dot"></span>Voyager</a></div>
+    <nav class="main">
+      <a href="index.html">✈️ Flights</a>
+    </nav>
+    <div class="spacer"></div>
+    <span id="adapter-pill" class="pill">…</span>
+    <button class="btn ghost" onclick="location.href='index.html'">← Home</button>
+  </div>
+</header>
+
+<main class="container" style="padding-top:30px">
+  <div class="settings-card">
+    <h2 style="margin-top:0">Settings</h2>
+    <p style="color:var(--muted)">Two data sources. Pick one. Search.</p>
+
+    <div class="source-picker">
+      <div class="source-card dummy" data-src="mock" onclick="pickSource('mock')">
+        <div class="icon">🟡</div>
+        <div class="body">
+          <div class="t">Dummy data</div>
+          <div class="d">Deterministic mock — instant, no key, no backend.</div>
+        </div>
+        <div class="check"></div>
+      </div>
+      <div class="source-card live" data-src="flightfaresearch" onclick="pickSource('flightfaresearch')">
+        <div class="icon">🟢</div>
+        <div class="body">
+          <div class="t">Live data (RapidAPI)</div>
+          <div class="d">Calls <code>flight-fare-search.p.rapidapi.com</code> directly from the browser.</div>
+        </div>
+        <div class="check"></div>
+      </div>
+    </div>
+
+    <hr style="border:0;border-top:1px solid var(--border);margin:20px 0" />
+
+    <h3 style="margin:0 0 4px">RapidAPI key (Live only)</h3>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Pre-seeded with the demo key. Stored only in <code>localStorage</code>.</p>
+
+    <div class="notice" style="background:#eef2fc;border-color:#c8d4f5;color:var(--brand-2);margin-bottom:14px">
+      <strong>One-time step before Live works:</strong> on RapidAPI, click <em>Subscribe to Test</em> on the
+      <a href="https://rapidapi.com/ntd119/api/flight-fare-search" target="_blank" rel="noopener">Flight Fare Search</a>
+      listing and pick the <strong>Basic (Free)</strong> plan. Without it, you get <code>403 You are not subscribed</code>.
+    </div>
+
+    <div class="field">
+      <label>X-RapidAPI-Host</label>
+      <input id="host" placeholder="flight-fare-search.p.rapidapi.com" />
+    </div>
+    <div class="field">
+      <label>X-RapidAPI-Key</label>
+      <input id="key" type="password" placeholder="your-rapidapi-key" />
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn accent" onclick="save()">Save</button>
+      <button class="btn ghost" onclick="test()">Test Live</button>
+      <a class="btn ghost" href="https://rapidapi.com/ntd119/api/flight-fare-search" target="_blank" rel="noopener">🔗 Subscribe (free)</a>
+      <button class="btn ghost" onclick="clearAll()" style="margin-left:auto;color:var(--bad);border-color:#ffcaca">Clear all data</button>
+    </div>
+
+    <div id="test-result" class="status-row" style="display:none"></div>
+
+    <hr style="border:0;border-top:1px solid var(--border);margin:20px 0" />
+
+    <h3 style="margin:0 0 8px">The exact request sent on Live</h3>
+<pre style="background:#0a1024;color:#cfe0ff;padding:14px;border-radius:8px;font-size:11.5px;white-space:pre-wrap">curl --request GET \
+  --url 'https://flight-fare-search.p.rapidapi.com/v2/flights/?from=LHR&amp;to=DXB&amp;date=YYYY-MM-DD&amp;adult=1&amp;type=economy&amp;currency=USD' \
+  --header 'x-rapidapi-host: flight-fare-search.p.rapidapi.com' \
+  --header 'x-rapidapi-key: &lt;your key&gt;'</pre>
+  </div>
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/adapters/mock.js"></script>
+<script src="js/adapters/flightfaresearch.js"></script>
+<script src="js/app.js"></script>
+<script>
+function pickSource(id) {
+  window.FlightAPI.setAdapter(id);
+  $$('.source-card').forEach(c => c.classList.toggle('sel', c.dataset.src === id));
+  window.renderAdapterPill();
+}
+
+function save() {
+  window.FlightAPI.setApiKey($('#key').value.trim());
+  window.FlightAPI.setApiHost($('#host').value.trim() || 'flight-fare-search.p.rapidapi.com');
+  window.renderAdapterPill();
+  const r = $('#test-result');
+  r.style.display = 'flex';
+  r.innerHTML = '<span class="status-dot green"></span> Saved.';
+}
+
+async function test() {
+  const r = $('#test-result');
+  r.style.display = 'flex';
+  r.style.alignItems = 'flex-start';
+  r.innerHTML = '<span class="status-dot gray"></span> Calling RapidAPI…';
+  try {
+    const offers = await window.Adapters.flightfaresearch.searchFlights({
+      origin: 'LHR', destination: 'DXB',
+      departDate: window.dateUtils.iso(window.dateUtils.addDays(14)),
+      adults: 1, cabinClass: 'economy', currency: 'USD'
+    });
+    r.innerHTML = offers.length
+      ? '<span class="status-dot green"></span> ✅ OK — got ' + offers.length + ' offers from RapidAPI.'
+      : '<span class="status-dot red"></span> ⚠️ Got 0 offers. Check the console for the raw response.';
+  } catch (e) {
+    let hint = '';
+    if (e.code === 'NOT_SUBSCRIBED') {
+      hint = '<br/><strong style="color:var(--brand)">→ Fix:</strong> on RapidAPI, click <em>Subscribe to Test</em> on the ' +
+             '<a href="' + e.subscribeUrl + '" target="_blank" rel="noopener">Flight Fare Search listing</a> ' +
+             'and pick <strong>Basic (Free)</strong>. Then click Test Live again. ' +
+             '<br/><small>This is <em>not</em> a CORS issue and you do not need a backend.</small>';
+    } else if (e.code === 'BAD_KEY') {
+      hint = '<br/><strong>→ Fix:</strong> the key is invalid. Copy a fresh one from your RapidAPI dashboard.';
+    } else if (e.code === 'RATE_LIMITED') {
+      hint = '<br/><strong>→ Fix:</strong> free-tier rate limit hit. Wait a minute or upgrade the plan.';
+    } else if (e.message && /failed to fetch|networkerror/i.test(e.message)) {
+      hint = '<br/><small>Network or CORS error. Try a different network, or serve the page via ' +
+             '<code>npx serve .</code> instead of <code>file://</code>.</small>';
+    }
+    r.innerHTML = '<span class="status-dot red"></span><div>❌ ' + (e.message || e) + hint + '</div>';
+  }
+}
+
+function clearAll() {
+  if (!confirm('Clear all local data (API key, adapter pick, bookings)?')) return;
+  ['adapter', 'rapidapi_key', 'rapidapi_host', 'backend_url', 'bookings'].forEach(k => window.store.del(k));
+  location.reload();
+}
+
+/* Boot */
+pickSource(window.FlightAPI.current().id);
+$('#key').value  = window.FlightAPI.getApiKey();
+$('#host').value = window.FlightAPI.getApiHost();
+</script>
+</body>
+</html>

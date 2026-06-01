@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Flights — Voyager</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<header class="top">
+  <div class="container topbar">
+    <div class="logo"><a href="index.html" style="color:inherit"><span class="dot"></span>Voyager</a></div>
+    <nav class="main">
+      <a href="index.html">🌴 Home</a>      
+      <a href="flights.html" class="active">✈️ Flights</a>      
+    </nav>
+    <div class="spacer"></div>
+    <span id="adapter-pill" class="pill">Mock</span>
+    <button class="btn ghost" onclick="location.href='index.html'">← Home</button>
+  </div>
+</header>
+
+<!-- ============ SEARCH BAR (compact) ============ -->
+<section style="background:linear-gradient(135deg,#0e2f7a,#1644a8);padding:18px 0">
+  <div class="container">
+    <form id="search-form" class="searchgrid" style="background:#fff;padding:14px;border-radius:12px" onsubmit="event.preventDefault(); runSearch();">
+      <div class="field">
+        <label>From</label>
+        <input id="from" placeholder="BOM, Mumbai" autocomplete="off" />
+      </div>
+      <button type="button" class="swap" onclick="swapCities()" title="Swap">⇄</button>
+      <div class="field">
+        <label>To</label>
+        <input id="to" placeholder="DEL, Delhi" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Departure</label>
+        <input id="depart" type="date" />
+      </div>
+      <div class="field">
+        <label>Return</label>
+        <input id="return" type="date" />
+      </div>
+      <div class="field">
+        <label>Travellers</label>
+        <select id="adults">
+          <option value="1">1 Adult</option>
+          <option value="2">2 Adults</option>
+          <option value="3">3 Adults</option>
+          <option value="4">4 Adults</option>
+        </select>
+      </div>
+      <button class="btn accent">Search</button>
+    </form>
+  </div>
+</section>
+
+<main class="container">
+
+<!-- ============ RESULTS SCREEN ============ -->
+<div id="screen-results">
+  <div class="breadcrumbs"><a href="index.html">Home</a> / Flights / <span id="bc-route">— → —</span> · <span id="bc-date">—</span></div>
+
+  <div id="adapter-notice"></div>
+  <div id="debug-panel"></div>
+
+  <div class="layout">
+    <aside class="panel">
+      <h3>Filters</h3>
+      <div class="filter">
+        <h3 style="margin-top:0">Stops</h3>
+        <label class="check"><input type="checkbox" id="f-direct" checked> Direct</label>
+        <label class="check"><input type="checkbox" id="f-1stop" checked> 1 stop</label>
+        <label class="check"><input type="checkbox" id="f-2stop" checked> 2+ stops</label>
+      </div>
+      <div class="filter">
+        <h3>Max price</h3>
+        <input type="range" id="f-price" min="2000" max="100000" step="500" value="100000" />
+        <div class="row"><span>up to</span><strong id="fp-label">—</strong></div>
+      </div>
+      <div class="filter">
+        <h3>Departure time</h3>
+        <label class="check"><input type="checkbox" class="f-time" value="morning" checked> Morning (6–12)</label>
+        <label class="check"><input type="checkbox" class="f-time" value="afternoon" checked> Afternoon (12–18)</label>
+        <label class="check"><input type="checkbox" class="f-time" value="evening" checked> Evening (18–24)</label>
+        <label class="check"><input type="checkbox" class="f-time" value="night" checked> Night (0–6)</label>
+      </div>
+      <div class="filter">
+        <h3>Airlines</h3>
+        <div id="f-carriers"></div>
+      </div>
+    </aside>
+
+    <section class="results-col">
+      <div class="toolbar">
+        <div><span id="results-count">—</span></div>
+        <div class="sortbtns">
+          <button data-sort="cheapest" class="active">Cheapest</button>
+          <button data-sort="fastest">Fastest</button>
+          <button data-sort="early">Earliest</button>
+        </div>
+      </div>
+      <div id="offers"></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ DETAIL SCREEN ============ -->
+<div id="screen-detail" class="hide">
+  <div class="breadcrumbs"><a href="#" onclick="show('results');return false">← Results</a> / Flight detail</div>
+  <div class="layout">
+    <div>
+      <div class="panel" id="d-header"></div>
+      <div class="tabbar">
+        <button data-tab="itin" class="active">Itinerary</button>
+        <button data-tab="rules">Fare rules</button>
+        <button data-tab="bag">Baggage</button>
+        <button data-tab="anc">Add-ons</button>
+      </div>
+      <div id="tab-itin" class="tab-pane"></div>
+      <div id="tab-rules" class="tab-pane hide">
+        <strong>Refundable within 24h.</strong> After 24h, ₹ 2,500 per pax cancellation fee + airline charges.
+        Date change permitted up to 4h before departure (subject to fare difference).
+      </div>
+      <div id="tab-bag" class="tab-pane hide">
+        Cabin: 7 kg (55×35×25cm). Check-in: 15 kg per adult. Extra baggage available as an add-on.
+      </div>
+      <div id="tab-anc" class="tab-pane hide">
+        <div class="opt-row">
+          <div class="opt" data-anc="meal"><div class="t">🍽 Premium meal</div><div class="d">Hot meal + beverage · ₹ 350</div></div>
+          <div class="opt" data-anc="bag5"><div class="t">🧳 Extra 5 kg baggage</div><div class="d">+5 kg check-in · ₹ 750</div></div>
+          <div class="opt" data-anc="bag10"><div class="t">🧳 Extra 10 kg baggage</div><div class="d">+10 kg check-in · ₹ 1,350</div></div>
+          <div class="opt" data-anc="insurance"><div class="t">🛡 Travel insurance</div><div class="d">Cancellation + medical · ₹ 299</div></div>
+        </div>
+        <h3 style="margin-top:14px">Pick your seat</h3>
+        <div id="seatmap"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn ghost" onclick="show('results')">← Change flight</button>
+        <button class="btn accent" onclick="show('pax')">Continue →</button>
+      </div>
+    </div>
+    <aside class="summary">
+      <h3>Fare summary</h3>
+      <div class="line"><span>Base fare</span><strong id="s-base">—</strong></div>
+      <div class="line"><span>Taxes & fees</span><strong id="s-tax">—</strong></div>
+      <div class="line"><span>Add-ons</span><strong id="s-anc">₹ 0</strong></div>
+      <div class="line"><span>Convenience fee</span><strong>₹ 199</strong></div>
+      <div class="total"><span>Total</span><span id="s-total">—</span></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ PAX SCREEN ============ -->
+<div id="screen-pax" class="hide">
+  <div class="breadcrumbs"><a href="#" onclick="show('detail');return false">← Detail</a> / Passenger details</div>
+  <div class="layout">
+    <div class="panel">
+      <h3 style="margin-top:0">Passenger 1 (Adult)</h3>
+      <div class="form-grid">
+        <div class="field"><label>Title</label><select><option>Mr</option><option>Ms</option><option>Mrs</option></select></div>
+        <div class="field"><label>First name</label><input id="pax-fn" placeholder="As on ID" /></div>
+        <div class="field"><label>Last name</label><input id="pax-ln" placeholder="As on ID" /></div>
+        <div class="field"><label>Date of birth</label><input type="date" /></div>
+        <div class="field"><label>Email</label><input id="pax-email" type="email" placeholder="you@example.com" /></div>
+        <div class="field"><label>Phone</label><input id="pax-phone" placeholder="+91 ..." /></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn ghost" onclick="show('detail')">← Back</button>
+        <button class="btn accent" onclick="show('pay')">Proceed to payment →</button>
+      </div>
+    </div>
+    <aside class="summary">
+      <h3>Trip summary</h3>
+      <div id="pax-summary"></div>
+      <div class="total"><span>Total</span><span id="pax-total">—</span></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ PAYMENT SCREEN ============ -->
+<div id="screen-pay" class="hide">
+  <div class="breadcrumbs"><a href="#" onclick="show('pax');return false">← Passenger</a> / Payment</div>
+  <div class="layout">
+    <div class="panel">
+      <h3 style="margin-top:0">Choose payment method</h3>
+      <div class="opt-row" id="pay-methods">
+        <div class="opt sel" data-method="upi"><div class="t">📱 UPI</div><div class="d">Pay via any UPI app · no fee</div></div>
+        <div class="opt" data-method="card"><div class="t">💳 Credit / Debit card</div><div class="d">Visa, Mastercard, RuPay</div></div>
+        <div class="opt" data-method="netbank"><div class="t">🏦 Net banking</div><div class="d">All major banks</div></div>
+        <div class="opt" data-method="wallet"><div class="t">👛 Wallet</div><div class="d">Paytm, PhonePe, Amazon Pay</div></div>
+        <div class="opt" data-method="emi"><div class="t">📅 EMI</div><div class="d">3/6/12 months on cards</div></div>
+        <div class="opt" data-method="bnpl"><div class="t">🛍 Buy now, pay later</div><div class="d">Simpl, LazyPay</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn ghost" onclick="show('pax')">← Back</button>
+        <button class="btn accent" onclick="payNow()">Pay <span id="pay-btn-amt">—</span> →</button>
+      </div>
+    </div>
+    <aside class="summary">
+      <h3>Trip summary</h3>
+      <div id="pay-summary"></div>
+      <div class="total"><span>Total</span><span id="pay-total">—</span></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ CONFIRMATION ============ -->
+<div id="screen-confirm" class="hide">
+  <div class="confirm-box">
+    <div class="icon">✓</div>
+    <h2>Booking confirmed</h2>
+    <p style="color:var(--muted);margin:0">Your e-ticket has been emailed to you.</p>
+    <div class="pnr" id="pnr-out">—</div>
+    <div class="row"><span>Route</span><strong id="cf-route">—</strong></div>
+    <div class="row"><span>Flight</span><strong id="cf-carrier">—</strong></div>
+    <div class="row"><span>Amount paid</span><strong id="cf-amount">—</strong></div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:center">
+      <button class="btn ghost" onclick="location.href='index.html'">← Back to home</button>
+      <button class="btn">📥 Download e-ticket</button>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/adapters/mock.js"></script>
+<script src="js/adapters/flightfaresearch.js"></script>
+<script src="js/app.js"></script>
+<script>
+/* ===================================================================
+   Flights page controller
+   =================================================================== */
+const state = {
+  criteria: window.criteriaFromUrl(),
+  offers: [],
+  selected: null,
+  sort: 'cheapest',
+  ancillary: { meal: false, bag5: false, bag10: false, insurance: false },
+  seat: null,
+  payment: 'upi',
+  filters: {
+    direct: true, stop1: true, stop2: true, price: 100000,
+    carriers: {},
+    times: { morning: true, afternoon: true, evening: true, night: true }
+  }
+};
+
+/* Populate form from URL */
+$('#from').value      = state.criteria.origin;
+$('#to').value        = state.criteria.destination;
+$('#depart').value    = state.criteria.departDate;
+$('#return').value    = state.criteria.returnDate || '';
+$('#adults').value    = String(state.criteria.adults);
+
+/* Airport lookup typeahead on the compact search bar */
+window.setupAirportLookup($('#from'));
+window.setupAirportLookup($('#to'));
+
+/* Filters wiring */
+$('#f-direct').onchange = e => { state.filters.direct = e.target.checked; renderOffers(); };
+$('#f-1stop').onchange  = e => { state.filters.stop1  = e.target.checked; renderOffers(); };
+$('#f-2stop').onchange  = e => { state.filters.stop2  = e.target.checked; renderOffers(); };
+$('#f-price').oninput   = e => { state.filters.price = +e.target.value; $('#fp-label').textContent = window.fmt.money(state.filters.price); renderOffers(); };
+$$('.f-time').forEach(i => i.onchange = e => { state.filters.times[e.target.value] = e.target.checked; renderOffers(); });
+$$('.sortbtns button').forEach(b => b.onclick = () => {
+  state.sort = b.dataset.sort;
+  $$('.sortbtns button').forEach(x => x.classList.toggle('active', x === b));
+  renderOffers();
+});
+
+function swapCities() {
+  const f = $('#from'), t = $('#to');
+  const v = f.value; f.value = t.value; t.value = v;
+}
+
+function runSearch() {
+  state.criteria = {
+    ...state.criteria,
+    origin:      ($('#from').value || '').toUpperCase().slice(0, 3),
+    destination: ($('#to').value   || '').toUpperCase().slice(0, 3),
+    departDate:  $('#depart').value,
+    returnDate:  $('#return').value || '',
+    adults:      Number($('#adults').value)
+  };
+  history.replaceState(null, '', window.criteriaToUrl(state.criteria, 'flights.html'));
+  fetchOffers();
+}
+
+async function fetchOffers() {
+  const c = state.criteria;
+  $('#bc-route').textContent = c.origin + ' → ' + c.destination;
+  $('#bc-date').textContent  = window.fmt.date(c.departDate);
+  const currentAdapter = window.FlightAPI.current();
+  const isLive = currentAdapter.requiresKey && window.FlightAPI.getApiKey();
+  $('#offers').innerHTML = '<div class="loading"><div class="spinner"></div> Searching ' + currentAdapter.name +
+    (isLive ? ' — live RapidAPI calls can take 15–30s on the free tier…' : '…') + '</div>';
+  $('#results-count').textContent = '';
+  $('#debug-panel').innerHTML = '';
+
+  const t0 = performance.now();
+  const offers = await window.FlightAPI.searchFlights(c);
+  state.offers = offers || [];
+  const ms = Math.round(performance.now() - t0);
+
+  // banner
+  const a = window.FlightAPI.current();
+  const fallback = state.offers.some(o => o.fallback);
+  const lastErr  = window.FlightAPI.lastError || '';
+  if (fallback) {
+    let extra = '';
+    if (/403/.test(lastErr) || /not subscribed/i.test(lastErr)) {
+      extra = ' On RapidAPI, click <em>Subscribe to Test</em> on the ' +
+              '<a href="https://rapidapi.com/ntd119/api/flight-fare-search" target="_blank" rel="noopener">Flight Fare Search listing</a> ' +
+              '(free tier) — that fixes it. No backend needed.';
+    } else if (/401/.test(lastErr)) {
+      extra = ' Your RapidAPI key is invalid — fix it in <a href="settings.html">Settings</a>.';
+    } else if (/429/.test(lastErr)) {
+      extra = ' Free-tier rate limit. Wait a minute and retry.';
+    } else {
+      extra = ' Check <a href="settings.html">Settings</a> or use Dummy mode for the demo.';
+    }
+    $('#adapter-notice').innerHTML =
+      '<div class="notice">⚠️ <strong>Live data failed</strong> (' + (lastErr || 'unknown error') + '). Showing dummy data so the UI still works.' + extra + '</div>';
+  } else if (a.requiresKey && window.FlightAPI.getApiKey()) {
+    const sample = state.offers[0];
+    const looksBroken = sample && (sample.carrier.code === 'XX' || !sample.total || !sample.depart);
+    $('#adapter-notice').innerHTML =
+      '<div class="notice" style="background:#e6f7ee;border-color:var(--good);color:#0a5d36">🟢 Live results from <strong>' + a.name + '</strong> in ' + ms + 'ms.' +
+      (looksBroken ? ' <strong>Some fields look empty</strong> — open the Debug panel below to see the raw API response.' : '') +
+      '</div>';
+    renderDebugPanel();
+  } else {
+    $('#adapter-notice').innerHTML =
+      '<div class="notice">🟡 Showing <strong>dummy data</strong>. To see real flights, switch the data source on the home page or in <a href="settings.html">Settings</a>.</div>';
+  }
+
+  // init carrier filter + price slider
+  const carriers = [...new Set(state.offers.map(o => o.carrier.code))];
+  $('#f-carriers').innerHTML = carriers.map(code => {
+    const o = state.offers.find(x => x.carrier.code === code);
+    state.filters.carriers[code] = true;
+    return '<label class="check"><input type="checkbox" data-c="' + code + '" checked> ' + o.carrier.name + ' (' + code + ')</label>';
+  }).join('');
+  $$('#f-carriers input').forEach(i => i.onchange = () => { state.filters.carriers[i.dataset.c] = i.checked; renderOffers(); });
+
+  // max price → biggest offer
+  if (state.offers.length) {
+    const maxP = Math.max(...state.offers.map(o => o.total));
+    $('#f-price').max = Math.ceil(maxP * 1.1);
+    $('#f-price').value = $('#f-price').max;
+    state.filters.price = +$('#f-price').value;
+    $('#fp-label').textContent = window.fmt.money(state.filters.price);
+  }
+
+  renderOffers();
+}
+
+function renderOffers() {
+  const box = $('#offers');
+  let list = state.offers.filter(o => {
+    if (o.stops === 0 && !state.filters.direct) return false;
+    if (o.stops === 1 && !state.filters.stop1)  return false;
+    if (o.stops >= 2 && !state.filters.stop2)   return false;
+    if (o.total > state.filters.price) return false;
+    if (state.filters.carriers[o.carrier.code] === false) return false;
+    const h = new Date(o.depart).getHours();
+    const slot = h < 6 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+    if (!state.filters.times[slot]) return false;
+    return true;
+  });
+
+  if (state.sort === 'cheapest') list.sort((a, b) => a.total - b.total);
+  if (state.sort === 'fastest')  list.sort((a, b) => a.duration - b.duration);
+  if (state.sort === 'early')    list.sort((a, b) => new Date(a.depart) - new Date(b.depart));
+
+  $('#results-count').textContent = list.length + ' results';
+
+  if (!list.length) {
+    box.innerHTML = '<div class="panel empty">No flights match your filters. Loosen the price slider or enable more airlines.</div>';
+    return;
+  }
+
+  box.innerHTML = list.map(o => `
+    <div class="offer" onclick='selectOffer("${o.id}")'>
+      <div class="carrier">
+        <div class="badge" style="background:${o.carrier.color}">${o.carrier.code}</div>
+        <div>
+          <div class="name">${o.carrier.name}</div>
+          <div class="fno">${o.flightNo} · ${o.supplierName}${o.fallback ? ' · fallback' : ''}</div>
+        </div>
+      </div>
+      <div></div>
+      <div class="leg">
+        <div><div class="time">${window.fmt.time(o.depart)}</div><div class="iata">${o.from}</div></div>
+        <div class="dur"><div>${window.fmt.dur(o.duration)}</div><div class="line"></div><div class="stop">${o.stops === 0 ? 'Direct' : o.stops + ' stop'}</div></div>
+        <div><div class="time">${window.fmt.time(o.arrive)}</div><div class="iata">${o.to}</div></div>
+      </div>
+      <div></div>
+      <div class="price">
+        <div class="amt">${window.fmt.money(o.total, o.currency)}</div>
+        <div class="ccy">per adult · inc. taxes</div>
+        <button class="btn accent sm" style="margin-top:6px">Select</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ---------- Debug panel — view + copy the raw RapidAPI response ---------- */
+function renderDebugPanel() {
+  const raw = window.FlightAPI.lastRawResponse;
+  if (!raw) { $('#debug-panel').innerHTML = ''; return; }
+  const list = raw.results || raw.data || raw.flights || raw.itineraries || (Array.isArray(raw) ? raw : []);
+  const firstItem = list && list[0];
+  const json = JSON.stringify(raw, null, 2);
+  const firstJson = firstItem ? JSON.stringify(firstItem, null, 2) : '(no first item found at usual paths)';
+  const esc = s => s.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  $('#debug-panel').innerHTML = `
+    <details style="background:#0a1024;color:#cfe0ff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:10px 0">
+      <summary style="cursor:pointer;color:#ffd0a8;font-weight:600">🔍 Debug — view raw RapidAPI response (click to expand)</summary>
+      <div style="margin-top:8px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          <button class="btn sm ghost" onclick="copyDebug('first')">📋 Copy first item</button>
+          <button class="btn sm ghost" onclick="copyDebug('all')">📋 Copy entire response</button>
+          <span style="color:#9aa6c2;font-size:12px;margin-left:auto">Paste it back and I'll match the parser to your exact shape.</span>
+        </div>
+        <strong style="font-size:11px;color:#a8f0c5">First item:</strong>
+        <pre style="background:#000;color:#cfe0ff;padding:10px;border-radius:6px;font-size:11px;max-height:280px;overflow:auto">${esc(firstJson)}</pre>
+        <strong style="font-size:11px;color:#ffe3a4">Full response (first 4 KB):</strong>
+        <pre style="background:#000;color:#cfe0ff;padding:10px;border-radius:6px;font-size:11px;max-height:200px;overflow:auto">${esc(json.slice(0, 4000))}</pre>
+      </div>
+    </details>`;
+}
+window.copyDebug = function (which) {
+  const raw = window.FlightAPI.lastRawResponse;
+  if (!raw) return;
+  const list = raw.results || raw.data || raw.flights || raw.itineraries || (Array.isArray(raw) ? raw : []);
+  const payload = which === 'first' ? JSON.stringify((list && list[0]) || raw, null, 2) : JSON.stringify(raw, null, 2);
+  navigator.clipboard.writeText(payload).then(() => alert('Copied ' + (payload.length / 1024).toFixed(1) + ' KB to clipboard.'));
+};
+
+/* ---------- Detail ---------- */
+function selectOffer(id) {
+  state.selected = state.offers.find(o => o.id === id);
+  state.ancillary = { meal: false, bag5: false, bag10: false, insurance: false };
+  state.seat = null;
+  renderDetail();
+  show('detail');
+}
+
+function renderDetail() {
+  const o = state.selected;
+  $('#d-header').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div>
+        <div style="font-weight:700;font-size:16px">${o.carrier.name} · ${o.flightNo}</div>
+        <div style="color:var(--muted);font-size:12px">${window.fmt.date(o.depart)} · supplied by <strong>${o.supplierName}</strong></div>
+      </div>
+      <span class="pill good">Refundable within 24h</span>
+    </div>`;
+
+  $('#tab-itin').innerHTML = `
+    <div class="leg">
+      <div><div class="time">${window.fmt.time(o.depart)}</div><div class="iata">${o.from}</div></div>
+      <div class="dur"><div>${window.fmt.dur(o.duration)}</div><div class="line"></div><div class="stop">${o.stops === 0 ? 'Direct' : o.stops + ' stop'}</div></div>
+      <div><div class="time">${window.fmt.time(o.arrive)}</div><div class="iata">${o.to}</div></div>
+    </div>
+    <p style="color:var(--muted);font-size:12.5px;margin-top:8px">Operated by ${o.carrier.name}. Cabin: ${o.cabinClass}. Aircraft: A320neo (typical for this route).</p>`;
+
+  // seat map
+  $('#seatmap').innerHTML = '';
+  const rows = 6, cols = 6, taken = new Set(['1A', '2C', '3D', '4F', '5A', '6B']);
+  for (let r = 1; r <= rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const letter = 'ABCDEF'[c];
+      const id = r + letter;
+      const aisle = (c === 3);
+      const div = document.createElement('div');
+      div.className = 'seat' + (aisle ? ' aisle' : '') + (taken.has(id) ? ' taken' : '');
+      div.textContent = id;
+      if (!aisle && !taken.has(id)) div.onclick = () => {
+        $$('#seatmap .seat').forEach(x => x.classList.remove('sel'));
+        div.classList.add('sel');
+        state.seat = id;
+        updatePrices();
+      };
+      $('#seatmap').appendChild(div);
+    }
+  }
+
+  $$('#tab-anc .opt').forEach(opt => {
+    opt.onclick = () => {
+      opt.classList.toggle('sel');
+      state.ancillary[opt.dataset.anc] = opt.classList.contains('sel');
+      updatePrices();
+    };
+  });
+  $$('.tabbar button').forEach(b => {
+    b.onclick = () => {
+      $$('.tabbar button').forEach(x => x.classList.toggle('active', x === b));
+      ['itin', 'rules', 'bag', 'anc'].forEach(t => $('#tab-' + t).classList.toggle('hide', t !== b.dataset.tab));
+    };
+  });
+
+  updatePrices();
+}
+
+function ancillaryTotal() {
+  let t = 0;
+  if (state.ancillary.meal)      t += 350;
+  if (state.ancillary.bag5)      t += 750;
+  if (state.ancillary.bag10)     t += 1350;
+  if (state.ancillary.insurance) t += 299;
+  if (state.seat)                t += 250;
+  return t;
+}
+function tripTotal() {
+  const o = state.selected; if (!o) return 0;
+  return o.baseFare + o.taxes + ancillaryTotal() + 199;
+}
+function updatePrices() {
+  const o = state.selected; if (!o) return;
+  const ccy = o.currency || 'INR';
+  $('#s-base').textContent = window.fmt.money(o.baseFare, ccy);
+  $('#s-tax').textContent  = window.fmt.money(o.taxes, ccy);
+  $('#s-anc').textContent  = window.fmt.money(ancillaryTotal(), ccy);
+  $('#s-total').textContent = window.fmt.money(tripTotal(), ccy);
+  const sl = summaryLines();
+  $('#pax-summary').innerHTML = sl;
+  $('#pay-summary').innerHTML = sl;
+  $('#pax-total').textContent = window.fmt.money(tripTotal(), ccy);
+  $('#pay-total').textContent = window.fmt.money(tripTotal(), ccy);
+  $('#pay-btn-amt').textContent = window.fmt.money(tripTotal(), ccy);
+}
+function summaryLines() {
+  const o = state.selected; if (!o) return '';
+  const ccy = o.currency || 'INR';
+  return `
+    <div class="line"><span>${o.carrier.name} ${o.flightNo}</span><span>${o.from}→${o.to}</span></div>
+    <div class="line"><span>${window.fmt.date(o.depart)}</span><span>${window.fmt.time(o.depart)}–${window.fmt.time(o.arrive)}</span></div>
+    <div class="line"><span>Base + taxes</span><span>${window.fmt.money(o.baseFare + o.taxes, ccy)}</span></div>
+    <div class="line"><span>Add-ons</span><span>${window.fmt.money(ancillaryTotal(), ccy)}</span></div>
+    <div class="line"><span>Convenience</span><span>${window.fmt.money(199, ccy)}</span></div>`;
+}
+
+/* ---------- Payment ---------- */
+$$('#pay-methods .opt').forEach(opt => opt.addEventListener('click', () => {
+  $$('#pay-methods .opt').forEach(x => x.classList.remove('sel'));
+  opt.classList.add('sel');
+  state.payment = opt.dataset.method;
+}));
+
+function payNow() {
+  const btn = event.target;
+  const originalText = btn.innerHTML;
+  btn.innerHTML = 'Processing… (3DS, idempotency, fraud check)';
+  btn.disabled = true;
+  setTimeout(() => {
+    const o = state.selected;
+    const pnr = 'VYG-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+    const booking = {
+      id: Date.now(), pnr, ts: new Date().toISOString(),
+      carrier: o.carrier.name, flightNo: o.flightNo,
+      from: o.from, to: o.to, depart: o.depart, arrive: o.arrive,
+      total: tripTotal(), currency: o.currency || 'INR',
+      status: 'Confirmed', supplier: o.supplierName, payment: state.payment
+    };
+    window.bookings.add(booking);
+    $('#pnr-out').textContent = pnr;
+    $('#cf-route').textContent = o.from + ' → ' + o.to;
+    $('#cf-carrier').textContent = o.carrier.name + ' ' + o.flightNo;
+    $('#cf-amount').textContent = window.fmt.money(tripTotal(), o.currency || 'INR');
+    show('confirm');
+    btn.innerHTML = originalText;
+    btn.disabled = false;
+  }, 900);
+}
+
+/* ---------- Screen switching ---------- */
+function show(s) {
+  ['results', 'detail', 'pax', 'pay', 'confirm'].forEach(x => {
+    const el = $('#screen-' + x);
+    if (el) el.classList.toggle('hide', x !== s);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- Boot ---------- */
+fetchOffers();
+</script>
+</body>
+</html>

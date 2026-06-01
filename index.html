@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>test — Flight Search</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<!-- ============ HEADER ============ -->
+<header class="top">
+  <div class="container topbar">
+    <div class="logo"><span class="dot"></span><span>test</span></div>
+    <nav class="main">
+      <a href="index.html" class="active"><span class="ico">✈️</span>Flights</a>
+    </nav>
+    <div class="spacer"></div>
+    <span id="adapter-pill" class="pill">…</span>
+    <button class="btn ghost" onclick="location.href='settings.html'">⚙️ Settings</button>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="container">
+    <span class="hero-tag">✨ Pick a data source → search → book</span>
+    <h1>Search <span class="accent-text">Flights</span> Worldwide</h1>
+    <p>Two ways to run this demo. No setup for dummy mode. One click for live RapidAPI data.</p>
+  </div>
+</section>
+
+<div class="container">
+  <div class="searchcard">
+
+    <!-- ====== TWO-OPTION DATA SOURCE PICKER ====== -->
+    <h3 style="margin:0 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Data source</h3>
+    <div class="source-picker">
+      <div class="source-card dummy" data-src="mock" onclick="pickSource('mock')">
+        <div class="icon">🟡</div>
+        <div class="body">
+          <div class="t">Dummy data</div>
+          <div class="d">Deterministic mock — instant, no key, no backend. Best for showing the UI.</div>
+        </div>
+        <div class="check"></div>
+      </div>
+      <div class="source-card live" data-src="flightfaresearch" onclick="pickSource('flightfaresearch')">
+        <div class="icon">🟢</div>
+        <div class="body">
+          <div class="t">Live data (RapidAPI)</div>
+          <div class="d"><code>flight-fare-search.p.rapidapi.com</code> · one-time free <a href="https://rapidapi.com/ntd119/api/flight-fare-search" target="_blank" rel="noopener" onclick="event.stopPropagation()">subscribe on RapidAPI</a> required.</div>
+        </div>
+        <div class="check"></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="active"><span class="ico">✈️</span>Flights</button>
+    </div>
+
+    <form class="searchgrid" onsubmit="event.preventDefault(); doSearch();">
+      <div class="field">
+        <label>From (IATA)</label>
+        <input id="from" placeholder="LHR" maxlength="3" style="text-transform:uppercase" value="LHR" />
+      </div>
+      <button type="button" class="swap" onclick="swapCities()" title="Swap">⇄</button>
+      <div class="field">
+        <label>To (IATA)</label>
+        <input id="to" placeholder="DXB" maxlength="3" style="text-transform:uppercase" value="DXB" />
+      </div>
+      <div class="field">
+        <label>Departure</label>
+        <input type="date" id="depart" />
+      </div>
+      <div class="field">
+        <label>Return (optional)</label>
+        <input type="date" id="return" />
+      </div>
+      <div class="field">
+        <label>Travellers</label>
+        <select id="adults">
+          <option value="1">1 Adult</option>
+          <option value="2">2 Adults</option>
+          <option value="3">3 Adults</option>
+          <option value="4">4 Adults</option>
+        </select>
+      </div>
+      <button class="btn accent lg">Search</button>
+    </form>
+
+    <div class="chiprow">
+      <span class="chip cabin active" data-cabin="economy">Economy</span>
+      <span class="chip cabin" data-cabin="premium_economy">Premium</span>
+      <span class="chip cabin" data-cabin="business">Business</span>
+      <span class="chip cabin" data-cabin="first">First</span>
+      <span style="margin-left:auto;display:flex;gap:8px">
+        <span class="chip" id="ccy-INR" onclick="setCcy('INR')">INR</span>
+        <span class="chip active" id="ccy-USD" onclick="setCcy('USD')">USD</span>
+        <span class="chip" id="ccy-EUR" onclick="setCcy('EUR')">EUR</span>
+        <span class="chip" id="ccy-GBP" onclick="setCcy('GBP')">GBP</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FOOTER ============ -->
+<footer style="margin-top:60px">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div class="logo"><span class="dot"></span>test</div>
+      <div style="color:var(--muted);font-size:13px">
+        Sample flight booking app · <a href="settings.html">Settings</a> · <a href="README.md">README</a>
+      </div>
+    </div>
+    <div class="copy" style="margin-top:14px">© 2026 test · Demo only — no real bookings created.</div>
+  </div>
+</footer>
+
+<script src="js/api.js"></script>
+<script src="js/adapters/mock.js"></script>
+<script src="js/adapters/flightfaresearch.js"></script>
+<script src="js/app.js"></script>
+<script>
+  /* ---- Data source picker ---- */
+  function pickSource(id) {
+    window.FlightAPI.setAdapter(id);
+    $$('.source-card').forEach(c => c.classList.toggle('sel', c.dataset.src === id));
+    window.renderAdapterPill();
+  }
+  // Restore previous pick (default: mock)
+  pickSource(window.FlightAPI.current().id);
+
+  /* ---- Airport lookup typeahead ---- */
+  window.setupAirportLookup($('#from'));
+  window.setupAirportLookup($('#to'));
+
+  /* ---- Default dates ---- */
+  $('#depart').value = window.dateUtils.iso(window.dateUtils.addDays(7));
+
+  let cabin = 'economy';
+  let currency = 'USD';
+
+  $$('.chip.cabin').forEach(c => c.onclick = () => {
+    $$('.chip.cabin').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    cabin = c.dataset.cabin;
+  });
+  function setCcy(c) {
+    currency = c;
+    ['INR', 'USD', 'EUR', 'GBP'].forEach(x => $('#ccy-' + x).classList.toggle('active', x === c));
+  }
+
+  function swapCities() {
+    const f = $('#from'), t = $('#to');
+    const v = f.value; f.value = t.value; t.value = v;
+  }
+
+  function doSearch() {
+    const c = {
+      origin: ($('#from').value || '').toUpperCase().trim(),
+      destination: ($('#to').value || '').toUpperCase().trim(),
+      departDate: $('#depart').value,
+      returnDate: $('#return').value || '',
+      adults: Number($('#adults').value),
+      cabinClass: cabin,
+      currency: currency
+    };
+    if (!c.origin || !c.destination || c.origin.length !== 3 || c.destination.length !== 3) {
+      alert('Please enter valid 3-letter IATA codes (e.g. LHR, DXB, DEL).');
+      return;
+    }
+    location.href = window.criteriaToUrl(c, 'flights.html');
+  }
+</script>
+</body>
+</html>
